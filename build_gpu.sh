@@ -5,11 +5,16 @@ set -e  # Exit on error
 
 echo "=== Building GPU Monitor Executable ==="
 
+# Choose Python interpreter (prefer local venv)
+PYTHON="python3"
+if [ -x ".venv/bin/python" ]; then
+    PYTHON=".venv/bin/python"
+fi
+
 # Check if PyInstaller is installed
-if ! command -v pyinstaller &> /dev/null; then
-    echo "Installing PyInstaller..."
-    sudo apt-get update
-    sudo apt-get install -y python3-pyinstaller
+if ! "$PYTHON" -m PyInstaller --version &> /dev/null; then
+    echo "PyInstaller not found. Please install it first (pip3 install --user pyinstaller)."
+    exit 1
 fi
 
 echo "Cleaning previous builds..."
@@ -36,7 +41,7 @@ if [ -f icon.ico ]; then
     ICON_ARG="--icon=icon.ico"
 fi
 
-pyinstaller --name="GPU" \
+"$PYTHON" -m PyInstaller --name="GPU" \
     --onefile \
     --windowed \
     $ICON_ARG \
@@ -54,19 +59,19 @@ echo ""
 
 # Create desktop shortcut
 DESKTOP_PATH="$HOME/Desktop"
-DESKTOP_FILE="$DESKTOP_PATH/GPU Monitor.desktop"
+DESKTOP_FILE="$DESKTOP_PATH/GPU.desktop"
 
 echo "Creating desktop shortcut..."
 cat > "$DESKTOP_FILE" << EOF
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=GPU Monitor
+Name=GPU
 Comment=NVIDIA GPU Monitor with graphical interface
 Exec=$PWD/dist/GPU
-Icon=$PWD/icon.ico
+Icon=gpu
 Terminal=false
-Categories=Utility;System;
+Categories=Utility;System;Monitor;
 EOF
 
 chmod +x "$DESKTOP_FILE"
