@@ -1,0 +1,10 @@
+#!/bin/bash
+# GPU Monitor launcher
+
+APP_DIR="/usr/share/gpu-monitor"
+if [ ! -f "$APP_DIR/NV-smi.py" ]; then
+    echo "NV-smi.py not found in $APP_DIR"
+    exit 1
+fi
+
+python3 "$APP_DIR/NV-smi.py"

@@ -1,0 +1,2 @@
+FROM deepseek-v2-16b-32k:latest
+PARAMETER num_ctx 4096

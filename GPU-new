@@ -1,0 +1,55 @@
+#!/bin/bash
+# GPU Monitor wrapper script - Updated version
+# This script launches the GPU monitoring tool
+
+# Default installation paths
+INSTALL_DIR="/usr/local/share/gpu-monitor"
+LOCAL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# Try to find the main script
+if [ -f "$LOCAL_DIR/NV-smi.py" ]; then
+    # Running from local directory
+    SCRIPT_DIR="$LOCAL_DIR"
+elif [ -f "$INSTALL_DIR/NV-smi.py" ]; then
+    # Running from system installation
+    SCRIPT_DIR="$INSTALL_DIR"
+elif [ -f "NV-smi.py" ]; then
+    # Running from current directory
+    SCRIPT_DIR="$(pwd)"
+else
+    echo "ERROR: NV-smi.py not found."
+    echo "Please ensure GPU Monitor is properly installed."
+    echo "Or run from the directory containing NV-smi.py"
+    echo "Press Enter to exit..."
+    read -r
+    exit 1
+fi
+
+# Change to script directory
+cd "$SCRIPT_DIR"
+
+# Check if nvidia-smi is available
+if ! command -v nvidia-smi &> /dev/null; then
+    echo "ERROR: nvidia-smi not found. Please install NVIDIA drivers."
+    echo "Press Enter to exit..."
+    read -r
+    exit 1
+fi
+
+# Check if Python3 is available
+if ! command -v python3 &> /dev/null; then
+    echo "ERROR: python3 not found. Please install Python 3."
+    echo "Press Enter to exit..."
+    read -r
+    exit 1
+fi
+
+# Run the Python script
+python3 "NV-smi.py"
+
+# If the script exits, wait for user input
+if [ $? -ne 0 ]; then
+    echo "The application encountered an error."
+    echo "Press Enter to exit..."
+    read -r
+fi

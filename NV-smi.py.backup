@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+import csv
+import shutil
+import subprocess
+import sys
+import time
+import tkinter as tk
+from tkinter import ttk
+from typing import Dict, List, Tuple
+
+REFRESH_SECONDS = 1
+QUERY_FIELDS = [
+    ("index", "Index"),
+    ("name", "Name"),
+    ("temperature.gpu", "Temp (C)"),
+    ("utilization.gpu", "GPU Util (%)"),
+    ("memory.used", "Mem Used (MiB)"),
+    ("memory.total", "Mem Total (MiB)"),
+    ("power.draw", "Power (W)"),
+    ("power.limit", "Power Limit (W)"),
+]
+
+
+def run_nvidia_smi() -> Tuple[int, str]:
+    args = [
+        "nvidia-smi",
+        f"--query-gpu={','.join(field for field, _ in QUERY_FIELDS)}",
+        "--format=csv,noheader,nounits",
+    ]
+    result = subprocess.run(
+        args,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        check=False,
+    )
+    return result.returncode, result.stdout
+
+
+def parse_csv_output(output: str) -> List[Dict[str, str]]:
+    rows: List[Dict[str, str]] = []
+    reader = csv.reader(line for line in output.splitlines() if line.strip())
+    for values in reader:
+        record: dict[str, str] = {}
+        for (field, _), value in zip(QUERY_FIELDS, values):
+            record[field] = value.strip()
+        rows.append(record)
+    return rows
+
+
+class SmiApp:
+    def __init__(self, root: tk.Tk) -> None:
+        self.root = root
+        self.root.title("NVIDIA SMI Monitor")
+        self.root.geometry("720x420")
+
+        self.status_var = tk.StringVar(value="")
+        self.updated_var = tk.StringVar(value="")
+
+        header = ttk.Frame(root, padding=10)
+        header.pack(fill="x")
+
+        ttk.Label(header, text="NVIDIA SMI Monitor", font=("TkDefaultFont", 14, "bold")).pack(
+            side="left"
+        )
+        ttk.Label(header, textvariable=self.updated_var).pack(side="right")
+
+        self.content = ttk.Frame(root, padding=(10, 0, 10, 10))
+        self.content.pack(fill="both", expand=True)
+
+        self.status_label = ttk.Label(root, textvariable=self.status_var, foreground="red")
+        self.status_label.pack(fill="x", padx=10, pady=(0, 10))
+
+        self.gpu_frames: list[ttk.LabelFrame] = []
+        self.gpu_labels: list[list[ttk.Label]] = []
+
+        self.refresh()
+
+    def clear_gpus(self) -> None:
+        for frame in self.gpu_frames:
+            frame.destroy()
+        self.gpu_frames.clear()
+        self.gpu_labels.clear()
+
+    def build_gpus(self, rows: List[Dict[str, str]]) -> None:
+        self.clear_gpus()
+        for row in rows:
+            title = f"GPU {row.get('index', '?')} - {row.get('name', 'Unknown')}"
+            frame = ttk.LabelFrame(self.content, text=title, padding=10)
+            frame.pack(fill="x", pady=6)
+
+            labels: List[ttk.Label] = []
+            for _, label in QUERY_FIELDS:
+                line = ttk.Label(frame, text=f"{label}: --")
+                line.pack(anchor="w")
+                labels.append(line)
+
+            self.gpu_frames.append(frame)
+            self.gpu_labels.append(labels)
+
+    def update_gpus(self, rows: List[Dict[str, str]]) -> None:
+        if len(rows) != len(self.gpu_labels):
+            self.build_gpus(rows)
+
+        for row, labels in zip(rows, self.gpu_labels):
+            for (field, label), widget in zip(QUERY_FIELDS, labels):
+                value = row.get(field, "--")
+                widget.configure(text=f"{label}: {value}")
+
+    def refresh(self) -> None:
+        if shutil.which("nvidia-smi") is None:
+            self.status_var.set("nvidia-smi not found in PATH.")
+            return
+
+        code, output = run_nvidia_smi()
+        if code != 0:
+            self.status_var.set(output.strip() or "nvidia-smi failed.")
+        else:
+            self.status_var.set("")
+            rows = parse_csv_output(output)
+            self.update_gpus(rows)
+            self.updated_var.set(time.strftime("Updated: %Y-%m-%d %H:%M:%S"))
+
+        self.root.after(int(REFRESH_SECONDS * 1000), self.refresh)
+
+
+def main() -> int:
+    root = tk.Tk()
+    ttk.Style().theme_use("clam")
+    SmiApp(root)
+    root.mainloop()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
